@@ -39,7 +39,7 @@
           <div class="comment-footer">
             <div class="likes">
               <span data-like="true"  class="likes-counter">75</span>
-              <button data-like="true" class="like-button -active-like"></button>
+              <button data-like="true" class="like-button"></button>
             </div>
           </div>
         </li>
@@ -64,50 +64,53 @@
   </body>
 
   <script>
-     const commentsList = document.querySelector('.comments');
-      const nameInput = document.querySelector('.add-form-name');
-      const textInput = document.querySelector('.add-form-text');
-      const addButton = document.querySelector('.add-form-button');
-     
-   
+  const commentsList = document.querySelector('.comments');
+  const nameInput = document.querySelector('.add-form-name');
+  const textInput = document.querySelector('.add-form-text');
+  const addButton = document.querySelector('.add-form-button');
 
-    // Добавляем обработчик события на изменения полей ввода «Имя» и «Комментарий».
-     addButton.addEventListener("click", () => {
-      nameInput.classList.remove('error');
-      textInput.classList.remove('error');
-   
+  // Экранирование HTML: разметка превращается в обычный текст
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll('&', '&amp;')   // амперсанд — первым!
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+  }
 
-      if (nameInput.value === ""){
-        nameInput.classList = ('error')
-        return;
-      }
-      if (textInput.value === ""){
-        textInput.classList = ('error')
-        return;
-      }
-   
+  addButton.addEventListener('click', () => {
+    nameInput.classList.remove('error');
+    textInput.classList.remove('error');
 
-      
+    if (nameInput.value.trim() === '') {
+      nameInput.classList.add('error');
+      return;
+    }
+    if (textInput.value.trim() === '') {
+      textInput.classList.add('error');
+      return;
+    }
 
-       const name = nameInput.value;
-       const text = textInput.value;
+    const name = nameInput.value;
+    const text = textInput.value;
 
-         const now = new Date();
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const year = String(now.getFullYear()).slice(-2);
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  const dateString = `${day}.${month}.${year} ${hours}:${minutes}`;
+    const now = new Date();
+    const day = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const year = String(now.getFullYear()).slice(-2);
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const dateString = `${day}.${month}.${year} ${hours}:${minutes}`;
 
     const newCommentHTML = `
     <li class="comment">
       <div class="comment-header">
-        <div>${name}</div>
+        <div>${escapeHtml(name)}</div>
         <div>${dateString}</div>
       </div>
       <div class="comment-body">
-        <div class="comment-text">${text}</div>
+        <div class="comment-text">${escapeHtml(text)}</div>
       </div>
       <div class="comment-footer">
         <div class="likes">
@@ -118,45 +121,44 @@
     </li>
   `;
     commentsList.innerHTML += newCommentHTML;
-     
-      nameInput.value = '';
-      textInput.value = '';
-  
-  
-      
-     });
-   
- commentsList.addEventListener('click', (event) => {
-  
-  const btn = event.target.closest('[data-like]');
 
+    nameInput.value = '';
+    textInput.value = '';
+  });
 
-  if (btn === null) {
-    return;
+  // Один обработчик на список: различаем лайк и клик по комментарию
+  commentsList.addEventListener('click', (event) => {
+    // 1. Клик попал на элемент лайка (кнопку или счётчик) — цитируем НЕ надо
+    if (event.target.closest('[data-like]')) {
+      likeHandler(event);
+      return;
+    }
+
+    // 2. Иначе — цитируем комментарий
+    const commentEl = event.target.closest('.comment');
+    if (!commentEl) return;
+
+    const author = commentEl.querySelector('.comment-header div').textContent;
+    const text = commentEl.querySelector('.comment-text').textContent;
+
+    textInput.value = `> ${author}: ${text}\n`;
+    textInput.focus();
+    textInput.selectionStart = textInput.selectionEnd = textInput.value.length;
+  });
+
+  // Логика лайков вынесена в функцию, чтобы не путать с цитированием
+  function likeHandler(event) {
+    const btn = event.target.closest('button.like-button');
+    if (!btn) return;
+
+    const counterEl = btn.parentElement.querySelector('.likes-counter');
+    if (!counterEl) return;
+
+    let count = parseInt(counterEl.textContent.trim(), 10) || 0;
+    const isLiked = btn.classList.toggle('-active-like');
+    count = isLiked ? count + 1 : count - 1;
+    counterEl.textContent = count;
   }
+</script>
 
-  
-  const counterEl = btn.parentElement.querySelector('.likes-counter');
-  if (!counterEl) return;
-  
-  let count = parseInt(counterEl.textContent.trim(), 10) || 0;
-  const isLiked = btn.classList.toggle('active-like');
-  
-  count = isLiked ? count + 1 : count - 1;
-  counterEl.textContent = count;
-
-  if (isLiked) btn.classList.add('-active-like');
-  else btn.classList.remove('-active-like');
-});
-
-
-  
-   
-
-        
-  
-   
-     
-
-  </script>
 </html>
