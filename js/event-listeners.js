@@ -1,28 +1,33 @@
-import { escapeHtml } from "./sanitize.js";
+import { addComment } from "./api.js";
+import { comments, fetchComments, toggleLike } from "./comments-data.js";
 
-function likeHandler(event, comments, rerender) {
+function likeHandler(event, rerender) {
   const btn = event.target.closest("button.like-button");
   if (!btn) return;
 
   const commentEl = event.target.closest(".comment");
   const comment = comments[Number(commentEl.dataset.index)];
+  if (!comment) return; // защита от клика до загрузки данных
 
-  comment.isLiked = !comment.isLiked;
-  comment.likes += comment.isLiked ? 1 : -1;
+  toggleLike(comment.id); // лайки храним отдельно, не мутируя данные с сервера
   rerender();
 }
 
-function quoteHandler(event, comments, textInput) {
+function quoteHandler(event, textInput) {
   const commentEl = event.target.closest(".comment");
   if (!commentEl) return;
 
   const comment = comments[Number(commentEl.dataset.index)];
-  textInput.value = `> ${comment.name}: ${comment.text}\n`;
+  if (!comment) return;
+
+  const name = comment.author?.name ?? comment.name ?? "";
+
+  textInput.value = `> ${name}: ${comment.text}\n`;
   textInput.focus();
   textInput.selectionStart = textInput.selectionEnd = textInput.value.length;
 }
 
-function addCommentHandler(nameInput, textInput, comments, rerender) {
+function addCommentHandler(nameInput, textInput, addButton, rerender) {
   nameInput.classList.remove("error");
   textInput.classList.remove("error");
 
@@ -35,22 +40,18 @@ function addCommentHandler(nameInput, textInput, comments, rerender) {
     return;
   }
 
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const year = String(now.getFullYear()).slice(-2);
-  const hours = String(now.getHours()).padStart(2, "0");
-  const minutes = String(now.getMinutes()).padStart(2, "0");
+  addButton.disabled = true;
+  addButton.textContent = "Комментарий добавляется…";
 
-  comments.push({
-    name: nameInput.value,
-    date: `${day}.${month}.${year} ${hours}:${minutes}`,
-    text: textInput.value,
-    likes: 0,
-    isLiked: false,
-  });
+  addComment({ name: nameInput.value, text: textInput.value })
+    .then(() => fetchComments()) // свежие данные с сервера
+    .then(() => rerender())
+    .catch((error) => alert(error.message))
+    .finally(() => {
+      addButton.disabled = false;
+      addButton.textContent = "Написать";
+    });
 
-  rerender();
   nameInput.value = "";
   textInput.value = "";
 }
@@ -60,18 +61,17 @@ export function initEventListeners({
   nameInput,
   textInput,
   addButton,
-  comments,
   rerender,
 }) {
   commentsList.addEventListener("click", (event) => {
     if (event.target.closest("button.like-button")) {
-      likeHandler(event, comments, rerender);
+      likeHandler(event, rerender);
       return;
     }
-    quoteHandler(event, comments, textInput);
+    quoteHandler(event, textInput);
   });
 
   addButton.addEventListener("click", () => {
-    addCommentHandler(nameInput, textInput, comments, rerender);
+    addCommentHandler(nameInput, textInput, addButton, rerender);
   });
 }
